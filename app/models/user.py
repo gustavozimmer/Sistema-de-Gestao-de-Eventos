@@ -1,0 +1,22 @@
+from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import String
+from core.database import Base
+from enum import Enum
+
+class UserRoles(str, Enum):
+    ADMIN = "admin"
+    ORGANIZER = "organizer"
+    PARTICIPANT = "participant"
+    SPEAKER = "speaker"
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(50))
+    email: Mapped[str] = mapped_column(String(50), unique=True)
+    password: Mapped[str] = mapped_column()
+    active: Mapped[bool] = mapped_column(default=True)
+    role: Mapped[UserRoles] = mapped_column()
+
+            
