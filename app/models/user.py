@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import String
-from core.database import Base
+from app.core.database import Base
 from enum import Enum
 
 class UserRoles(str, Enum):
