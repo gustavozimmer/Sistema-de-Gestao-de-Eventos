@@ -4,6 +4,7 @@ from app.core.database import get_db
 from app.core.security import get_password_hash
 from app.schemas.user import UserCreate, UserResponse
 from app.models.user import User
+from app.api.auth import oauth2_scheme
 
 user_router = APIRouter(prefix="/users", tags=["users"])
 
@@ -19,4 +20,3 @@ def create_user(user_in: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
     return new_user
-    
