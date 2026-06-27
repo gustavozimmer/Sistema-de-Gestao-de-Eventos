@@ -4,15 +4,29 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import verify_password, create_access_token, oauth2_scheme   
 from app.core.config import settings
-from app.models.user import User
+from app.models.user import User, UserRoles
 import jwt
 
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     try:
-        jwt.decode()
+        credentials = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        email = credentials.get("sub")
+        if not email:
+            raise HTTPException(status_code=401, detail="Credenciais inválidas")
+        user = db.query(User).filter(email == User.email).first()
+        if not user:
+            raise HTTPException(status_code=401, detail="Credenciais inválidas")
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Credenciais inválidas")
+    return user
+
+
+def require_admin(current_user = Depends(get_current_user)):
+    if not current_user.role == UserRoles.ADMIN:
+        raise HTTPException(status_code=403, detail="Acesso negado")
+    
+    return current_user
 
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])

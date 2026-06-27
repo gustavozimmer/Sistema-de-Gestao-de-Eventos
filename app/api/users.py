@@ -5,6 +5,7 @@ from app.core.security import get_password_hash
 from app.schemas.user import UserCreate, UserResponse
 from app.models.user import User
 from app.core.security import oauth2_scheme
+from app.api.auth import get_current_user
 
 user_router = APIRouter(prefix="/users", tags=["users"])
 
@@ -20,3 +21,8 @@ def create_user(user_in: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
     return new_user
+
+@user_router.get("/me", response_model=UserResponse)
+def get_my_profile(current_user = Depends(get_current_user)):
+    return current_user
+
