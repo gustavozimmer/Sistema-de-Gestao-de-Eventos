@@ -1,6 +1,7 @@
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import String
 from app.core.database import Base
+from .event import Event    
 from enum import Enum
 
 class UserRoles(str, Enum):
@@ -18,5 +19,7 @@ class User(Base):
     password: Mapped[str] = mapped_column()
     active: Mapped[bool] = mapped_column(default=True)
     role: Mapped[UserRoles] = mapped_column()
+    event: Mapped[list["Event"]] = relationship(back_populates="owner")
+
 
             

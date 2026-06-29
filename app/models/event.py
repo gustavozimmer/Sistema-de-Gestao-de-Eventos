@@ -1,6 +1,7 @@
-from sqlalchemy.orm import Mapped, mapped_column, f
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import String, ForeignKey
 from app.core.database import Base
+from .user import User
 from datetime import datetime
 
 
@@ -13,4 +14,6 @@ class Event(Base):
     date: Mapped[datetime] = mapped_column()
     location: Mapped[str] = mapped_column()
     max_capacity: Mapped[int] = mapped_column()
-    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))    
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))  
+    owner: Mapped["User"] = relationship(back_populates="event")
+ 
