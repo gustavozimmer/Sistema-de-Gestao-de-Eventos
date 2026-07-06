@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.schemas.event import EventCreate, EventResponse, EventUpdate
 from app.models.event import Event
+from app.models.enrollment import Enrollment
 from app.api.auth import require_admin, get_current_user
 
 event_router = APIRouter(prefix="/events", tags=["events"])
@@ -50,3 +51,7 @@ def edit_event(event_data: EventUpdate, event_id: int, db: Session = Depends(get
 
     return db_event
 
+
+@event_router.post('/{event_id}/enroll', status_code=201)
+def subscribe_event(event_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    
