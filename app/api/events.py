@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.schemas.event import EventCreate, EventResponse
+from app.schemas.event import EventCreate, EventResponse, EventUpdate
 from app.models.event import Event
-from app.api.auth import require_admin
+from app.api.auth import require_admin, get_current_user
 
 event_router = APIRouter(prefix="/events", tags=["events"])
 
@@ -14,5 +14,39 @@ def EventCreater(event: EventCreate, db: Session = Depends(get_db), current_user
     db.add(db_event)
     db.commit()
     db.refresh(db_event)
+    return db_event
+
+@event_router.get("/", response_model=list[EventResponse])
+def list_events(db: Session = Depends(get_db), current_user = Depends(get_current_user), skip: int = 0, limit: int = 10):
+    events = db.query(Event).offset(skip).limit(limit).all()
+    
+    return events
+
+
+@event_router.delete('/{event_id}', status_code=204)
+def delete_event(event_id: int, db: Session = Depends(get_db), current_user = Depends(require_admin)):
+    db_event = db.query(Event).filter(Event.id == event_id).first()
+    if not db_event:
+        raise HTTPException(status_code=404, detail="Evento não encontrado")
+    if db_event.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Você pode apagar apenas os seus eventos")
+    db.delete(db_event)
+    db.commit()
+
+
+@event_router.put('/{event_id}', response_model=EventResponse)
+def edit_event(event_data: EventUpdate, event_id: int, db: Session = Depends(get_db), current_user = Depends(require_admin)):
+    db_event = db.query(Event).filter(Event.id == event_id).first()
+    if not db_event:
+        raise HTTPException(status_code=404, detail="Evento não encontrado")
+    if db_event.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Você pode editar apenas os seus eventos")
+    update_data = event_data.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(db_event, key, value)
+
+    db.commit()
+    db.refresh(db_event)
+
     return db_event
 

@@ -16,3 +16,10 @@ class EventResponse(EventBase):
     id: int
     owner_id: int
     model_config = ConfigDict(from_attributes=True)
+
+class EventUpdate(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    date: datetime | None = None
+    location: str | None = None
+    max_capacity: int | None = None
