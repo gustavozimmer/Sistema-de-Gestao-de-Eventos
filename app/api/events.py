@@ -57,8 +57,8 @@ def subscribe_event(event_id: int, db: Session = Depends(get_db), current_user =
     db_event = db.query(Event).filter(Event.id == event_id).first()
     if not db_event:
         raise HTTPException(status_code=404,detail="Evento não encontrado")
-    duplicate = db.query(Enrollment).filter(Enrollment.user_id == current_user.id, Enrollment.event_id == event_id).first()
-    if duplicate:
+    is_subscriber = db.query(Enrollment).filter(Enrollment.user_id == current_user.id, Enrollment.event_id == event_id).first()
+    if is_subscriber:
         raise HTTPException(status_code=400, detail="Você já está incrito nesse evento")
     subscribers = db.query(Enrollment).filter(Enrollment.event_id == event_id).count()
     if subscribers >= db_event.max_capacity:
@@ -69,3 +69,14 @@ def subscribe_event(event_id: int, db: Session = Depends(get_db), current_user =
 
     return{"message": "Inscrição confirmada com sucesso!"}
     
+
+@event_router.post('/{event_id}/checkin', status_code=200)
+def event_checkin(event_id, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    is_subscriber = db.query(Enrollment).filter(Enrollment.user_id == current_user.id, Enrollment.event_id == event_id).first()
+    if not is_subscriber:
+        raise HTTPException(status_code=403, detail="Usuário não inscrito nesse evento")
+    if is_subscriber.is_checked_in:
+        raise HTTPException(status_code=400, detail="Check-in já feito")
+    is_subscriber.is_checked_in = True
+    db.commit()
+    return {"message": "Check-in feito com sucesso"}
