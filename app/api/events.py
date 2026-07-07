@@ -23,10 +23,16 @@ def EventCreater(event: EventCreate, db: Session = Depends(get_db), current_user
     return db_event
 
 @event_router.get("/", response_model=list[EventResponse])
-def list_events(db: Session = Depends(get_db), current_user = Depends(get_current_user), skip: int = 0, limit: int = 10):
-    events = db.query(Event).offset(skip).limit(limit).all()
-    
+def list_events(db: Session = Depends(get_db), current_user = Depends(get_current_user), skip: int = 0, limit: int = 10, location: str | None = None, keyword: str | None = None):
+    query = db.query(Event)
+    if location:
+        query = query.filter(Event.location.ilike(f"%{location}%"))
+    if keyword:
+        query = query.filter(Event.title.ilike(f"%{keyword}%"))
+    events = query.offset(skip).limit(limit).all()
+
     return events
+    
 
 
 @event_router.delete('/{event_id}', status_code=204)
@@ -100,13 +106,12 @@ def list_event_participants(event_id: int, db: Session = Depends(get_db), curren
     
 
 @event_router.post('/{event_id}/lectures', status_code=201)
-def create_lecture(event_id, lecture: LectureCreate, db: Session = Depends(get_db), current_user = Depends(require_admin)):
+def create_lecture(event_id: int, lecture: LectureCreate, db: Session = Depends(get_db), current_user = Depends(require_admin)):
     event = db.query(Event).filter(Event.id == event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Evento não encontrado")
     if current_user.role != UserRoles.ADMIN and event.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Você não tem autorização para ver os eventos desse participante")
-    participants = db.query(User).join(Enrollment, User.id == Enrollment.user_id).filter(Enrollment.event_id == event_id).all()
     new_end_time = lecture.start_time + timedelta(minutes=lecture.duration_minutes)
     existing_lectures = db.query(Lecture).filter(Lecture.room_id == lecture.room_id).all()
     for existing in existing_lectures:
@@ -117,6 +122,6 @@ def create_lecture(event_id, lecture: LectureCreate, db: Session = Depends(get_d
     new_lecture = Lecture(**lecture.model_dump(), event_id=event_id)
     db.add(new_lecture)
     db.commit()
-    db.refresh()
+    db.refresh(new_lecture)
 
     return new_lecture
