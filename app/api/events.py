@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.schemas.user import UserResponse
 from app.schemas.event import EventCreate, EventResponse, EventUpdate
 from app.models.event import Event
+from app.models.user import User, UserRoles
 from app.models.enrollment import Enrollment
 from app.api.auth import require_admin, get_current_user
 
@@ -80,3 +82,16 @@ def event_checkin(event_id, db: Session = Depends(get_db), current_user = Depend
     is_subscriber.is_checked_in = True
     db.commit()
     return {"message": "Check-in feito com sucesso"}
+
+
+@event_router.get('/{event_id}/participants', response_model=list[UserResponse])
+def list_event_participants(event_id: int, db: Session = Depends(get_db), current_user = Depends(require_admin)):
+    event = db.query(Event).filter(Event.id == event_id).first()
+    if not event:
+        raise HTTPException(status_code=404, detail="Evento não encontrado")
+    if current_user.role != UserRoles.ADMIN and event.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Você não tem autorização para ver os eventos desse participante")
+    participants = db.query(User).join(Enrollment, User.id == Enrollment.user_id).filter(Enrollment.event_id == event_id).all()
+
+    return participants
+    
