@@ -3,10 +3,13 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.schemas.user import UserResponse
 from app.schemas.event import EventCreate, EventResponse, EventUpdate
+from app.schemas.lecture import LectureCreate
 from app.models.event import Event
 from app.models.user import User, UserRoles
 from app.models.enrollment import Enrollment
+from app.models.lecture import Lecture
 from app.api.auth import require_admin, get_current_user
+from datetime import timedelta
 
 event_router = APIRouter(prefix="/events", tags=["events"])
 
@@ -95,3 +98,25 @@ def list_event_participants(event_id: int, db: Session = Depends(get_db), curren
 
     return participants
     
+
+@event_router.post('/{event_id}/lectures', status_code=201)
+def create_lecture(event_id, lecture: LectureCreate, db: Session = Depends(get_db), current_user = Depends(require_admin)):
+    event = db.query(Event).filter(Event.id == event_id).first()
+    if not event:
+        raise HTTPException(status_code=404, detail="Evento não encontrado")
+    if current_user.role != UserRoles.ADMIN and event.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Você não tem autorização para ver os eventos desse participante")
+    participants = db.query(User).join(Enrollment, User.id == Enrollment.user_id).filter(Enrollment.event_id == event_id).all()
+    new_end_time = lecture.start_time + timedelta(minutes=lecture.duration_minutes)
+    existing_lectures = db.query(Lecture).filter(Lecture.room_id == lecture.room_id).all()
+    for existing in existing_lectures:
+        existing_end = existing.start_time + timedelta(minutes=existing.duration_minutes)
+        if lecture.start_time < existing_end and new_end_time > existing.start_time:
+            raise HTTPException(status_code=400, detail="Horários conflitantes nessa sala")
+    
+    new_lecture = Lecture(**lecture.model_dump(), event_id=event_id)
+    db.add(new_lecture)
+    db.commit()
+    db.refresh()
+
+    return new_lecture
