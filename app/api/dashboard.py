@@ -17,7 +17,7 @@ def view_dashboard(db: Session = Depends(get_db), current_user = Depends(require
     total_participants = db.query(func.count(User.id)).scalar()
     total_subscribers = db.query(func.count(Enrollment.id)).scalar()
     review_average = round(db.query(func.avg(Review.rating)).scalar() or 0.0, 1)
-    popular_event = db.query(Enrollment).group_by(Enrollment.event_id).order_by(func.count(Enrollment.id).desc()).first()
+    popular_event = db.query(Enrollment.event_id).group_by(Enrollment.event_id).order_by(func.count(Enrollment.id).desc()).first()
     if popular_event:
         popular_event_element = db.query(Event).filter(popular_event.event_id == Event.id).first().title
     else:
