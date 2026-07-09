@@ -10,7 +10,7 @@ room_router = APIRouter(prefix="/rooms", tags=["rooms"])
 
 @room_router.post("/", response_model=RoomResponse)
 def room_create(room: RoomCreate, db: Session = Depends(get_db), current_user = Depends(require_admin)):
-    room_check = db.query(Room).filter(room.name == Room.name).first()
+    room_check = db.query(Room).filter(Room.name == room.name).first()
     if room_check:
         raise HTTPException(status_code=400, detail="Sala com esse nome já cadastrada")
     create_room = Room(**room.model_dump())

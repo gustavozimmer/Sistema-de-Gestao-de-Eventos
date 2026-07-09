@@ -8,9 +8,8 @@ class Lecture(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     title: Mapped[str] = mapped_column()
     description: Mapped[str | None] = mapped_column()
-    start_time: Mapped[datetime]
+    start_time: Mapped[datetime] = mapped_column()
     duration_minutes: Mapped[int] = mapped_column()
     event_id: Mapped[int] = mapped_column(ForeignKey("events.id"))
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"))
     speaker_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-

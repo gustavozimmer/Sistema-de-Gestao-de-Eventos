@@ -14,7 +14,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         email = credentials.get("sub")
         if not email:
             raise HTTPException(status_code=401, detail="Credenciais inválidas")
-        user = db.query(User).filter(email == User.email).first()
+        user = db.query(User).filter(User.email == email).first()
         if not user:
             raise HTTPException(status_code=401, detail="Credenciais inválidas")
     except jwt.PyJWTError:
@@ -33,7 +33,7 @@ auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
 @auth_router.post("/login")
 def user_login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.query(User).filter(form_data.username == User.email).first()
+    user = db.query(User).filter(User.email == form_data.username).first()
     
     if not user:
         raise HTTPException(status_code=401, detail="E-mail ou senha incorretos")

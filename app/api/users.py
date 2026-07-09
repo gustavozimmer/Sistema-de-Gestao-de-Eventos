@@ -11,7 +11,7 @@ user_router = APIRouter(prefix="/users", tags=["users"])
 
 @user_router.post("/", response_model=UserResponse)
 def create_user(user_in: UserCreate, db: Session = Depends(get_db)):
-    check_email = db.query(User).filter(user_in.email == User.email).first()
+    check_email = db.query(User).filter(User.email == user_in.email).first()
     if check_email:
         raise HTTPException(status_code=400, detail="E-mail já cadastrado")
 

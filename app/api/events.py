@@ -84,7 +84,7 @@ def subscribe_event(event_id: int, db: Session = Depends(get_db), current_user =
     
 
 @event_router.post('/{event_id}/checkin', status_code=200)
-def event_checkin(event_id, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+def event_checkin(event_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     is_subscriber = db.query(Enrollment).filter(Enrollment.user_id == current_user.id, Enrollment.event_id == event_id).first()
     if not is_subscriber:
         raise HTTPException(status_code=403, detail="Usuário não inscrito nesse evento")
@@ -135,7 +135,10 @@ def create_review(event_id: int, review: ReviewCreate, db: Session = Depends(get
     if not is_subscriber:
         raise HTTPException(status_code=403, detail="Usuário não inscrito nesse evento")
     if not is_subscriber.is_checked_in:
-        raise HTTPException(status_code=400, detail="Você não pode comentar antes do evento")    
+        raise HTTPException(status_code=400, detail="Você não pode comentar antes do evento")
+    review_exist = db.query(Review).filter(Review.user_id == current_user.id, Review.event_id == event_id).first()
+    if review_exist:
+        raise HTTPException(status_code=400, detail="Você já avaliou esse evento")
     review_create = Review(**review.model_dump(), user_id = is_subscriber.user_id, event_id=is_subscriber.event_id)
     db.add(review_create)
     db.commit()

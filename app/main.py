@@ -4,8 +4,11 @@ from app.api.auth import auth_router
 from app.api.events import event_router
 from app.api.rooms import room_router
 from app.api.dashboard import dashboard_router
+from app.middleware.log_middleware import LogRequestsMiddleware
 
 app = FastAPI()
+
+app.add_middleware(LogRequestsMiddleware)
 
 app.include_router(user_router)
 app.include_router(auth_router)
