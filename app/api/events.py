@@ -4,10 +4,12 @@ from app.core.database import get_db
 from app.schemas.user import UserResponse
 from app.schemas.event import EventCreate, EventResponse, EventUpdate
 from app.schemas.lecture import LectureCreate
+from app.schemas.review import ReviewCreate, ReviewResponse
 from app.models.event import Event
 from app.models.user import User, UserRoles
 from app.models.enrollment import Enrollment
 from app.models.lecture import Lecture
+from app.models.review import Review
 from app.api.auth import require_admin, get_current_user
 from datetime import timedelta
 
@@ -125,3 +127,19 @@ def create_lecture(event_id: int, lecture: LectureCreate, db: Session = Depends(
     db.refresh(new_lecture)
 
     return new_lecture
+
+
+@event_router.post('/{event_id}/reviews', response_model=ReviewResponse)
+def create_review(event_id: int, review: ReviewCreate, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    is_subscriber = db.query(Enrollment).filter(Enrollment.user_id == current_user.id, Enrollment.event_id == event_id).first()
+    if not is_subscriber:
+        raise HTTPException(status_code=403, detail="Usuário não inscrito nesse evento")
+    if not is_subscriber.is_checked_in:
+        raise HTTPException(status_code=400, detail="Você não pode comentar antes do evento")    
+    review_create = Review(**review.model_dump(), user_id = is_subscriber.user_id, event_id=is_subscriber.event_id)
+    db.add(review_create)
+    db.commit()
+    db.refresh(review_create)
+
+    return review_create
+    
