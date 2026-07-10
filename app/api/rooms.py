@@ -21,3 +21,10 @@ def room_create(room: RoomCreate, db: Session = Depends(get_db), current_user = 
     return create_room
 
 
+@room_router.get('/', response_model=RoomResponse)
+def view_rooms(db: Session = Depends(get_db), current_user = Depends(require_admin)):
+    rooms = db.query(Room).all()
+    if not rooms:
+        raise HTTPException(status_code=400, detail="Não há salas cadastradas")
+
+    return rooms

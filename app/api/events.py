@@ -11,7 +11,9 @@ from app.models.enrollment import Enrollment
 from app.models.lecture import Lecture
 from app.models.review import Review
 from app.api.auth import require_admin, get_current_user
-from datetime import timedelta
+from app.services.websocket import manager
+from datetime import timedelta, timezone
+import json
 
 event_router = APIRouter(prefix="/events", tags=["events"])
 
@@ -108,23 +110,35 @@ def list_event_participants(event_id: int, db: Session = Depends(get_db), curren
     
 
 @event_router.post('/{event_id}/lectures', status_code=201)
-def create_lecture(event_id: int, lecture: LectureCreate, db: Session = Depends(get_db), current_user = Depends(require_admin)):
+async def create_lecture(event_id: int, lecture: LectureCreate, db: Session = Depends(get_db), current_user = Depends(require_admin)):
     event = db.query(Event).filter(Event.id == event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Evento não encontrado")
     if current_user.role != UserRoles.ADMIN and event.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Você não tem autorização para ver os eventos desse participante")
-    new_end_time = lecture.start_time + timedelta(minutes=lecture.duration_minutes)
+    new_end_time = (lecture.start_time + timedelta(minutes=lecture.duration_minutes)).replace(tzinfo=timezone.utc)
     existing_lectures = db.query(Lecture).filter(Lecture.room_id == lecture.room_id).all()
     for existing in existing_lectures:
-        existing_end = existing.start_time + timedelta(minutes=existing.duration_minutes)
-        if lecture.start_time < existing_end and new_end_time > existing.start_time:
+        existing_end = (existing.start_time + timedelta(minutes=existing.duration_minutes)).replace(tzinfo=timezone.utc)
+        if lecture.start_time < existing_end and new_end_time > (existing.start_time).replace(tzinfo=timezone.utc):
             raise HTTPException(status_code=400, detail="Horários conflitantes nessa sala")
     
     new_lecture = Lecture(**lecture.model_dump(), event_id=event_id)
     db.add(new_lecture)
     db.commit()
     db.refresh(new_lecture)
+    notification_payload = {
+        "type": "NEW_LECTURE",
+        "message": f"Nova palestra imperdível cadastrada: {new_lecture.title}!",
+        "data": {
+            "lecture_id": new_lecture.id,
+            "title": new_lecture.title,
+            "event_id": new_lecture.event_id,
+            "room_id": new_lecture.room_id,
+            "start_time": new_lecture.start_time.isoformat() 
+        }
+    }
+    await manager.broadcost(json.dumps(notification_payload))
 
     return new_lecture
 
