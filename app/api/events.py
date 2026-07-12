@@ -1,111 +1,67 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.schemas.user import UserResponse
 from app.schemas.event import EventCreate, EventResponse, EventUpdate
 from app.schemas.lecture import LectureCreate
 from app.schemas.review import ReviewCreate, ReviewResponse
-from app.models.event import Event
-from app.models.user import User, UserRoles
-from app.models.enrollment import Enrollment
-from app.models.lecture import Lecture
-from app.models.review import Review
 from app.api.auth import require_admin, get_current_user
-from app.services.websocket import manager
 from app.services.lecture_service import LectureService
-from datetime import timedelta, timezone
-import json
+from app.services.event_service import EventService
 
 event_router = APIRouter(prefix="/events", tags=["events"])
 
 
 @event_router.post("/",response_model=EventResponse)
-def EventCreater(event: EventCreate, db: Session = Depends(get_db), current_user = Depends(require_admin)):
-    db_event = Event(**event.model_dump(), owner_id = current_user.id)
-    db.add(db_event)
-    db.commit()
-    db.refresh(db_event)
-    return db_event
+def event_create(event: EventCreate, db: Session = Depends(get_db), current_user = Depends(require_admin)):
+    service = EventService(db)
+    new_event = service.create_event(event=event, current_user=current_user)
+
+    return new_event
+
 
 @event_router.get("/", response_model=list[EventResponse])
 def list_events(db: Session = Depends(get_db), current_user = Depends(get_current_user), skip: int = 0, limit: int = 10, location: str | None = None, keyword: str | None = None):
-    query = db.query(Event)
-    if location:
-        query = query.filter(Event.location.ilike(f"%{location}%"))
-    if keyword:
-        query = query.filter(Event.title.ilike(f"%{keyword}%"))
-    events = query.offset(skip).limit(limit).all()
+    service = EventService(db)
+    event_list = service.list_events(skip=skip, limit=limit, location=location, keyword=keyword)
 
-    return events
+    return event_list
     
-
 
 @event_router.delete('/{event_id}', status_code=204)
 def delete_event(event_id: int, db: Session = Depends(get_db), current_user = Depends(require_admin)):
-    db_event = db.query(Event).filter(Event.id == event_id).first()
-    if not db_event:
-        raise HTTPException(status_code=404, detail="Evento não encontrado")
-    if db_event.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Você pode apagar apenas os seus eventos")
-    db.delete(db_event)
-    db.commit()
-
+    service = EventService(db)
+    service.delete_event(event_id=event_id, current_user=current_user)
+    
 
 @event_router.put('/{event_id}', response_model=EventResponse)
 def edit_event(event_data: EventUpdate, event_id: int, db: Session = Depends(get_db), current_user = Depends(require_admin)):
-    db_event = db.query(Event).filter(Event.id == event_id).first()
-    if not db_event:
-        raise HTTPException(status_code=404, detail="Evento não encontrado")
-    if db_event.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Você pode editar apenas os seus eventos")
-    update_data = event_data.model_dump(exclude_unset=True)
-    for key, value in update_data.items():
-        setattr(db_event, key, value)
+    service = EventService(db)
+    event = service.edit_event(event_id=event_id, current_user=current_user, event_data=event_data)
 
-    db.commit()
-    db.refresh(db_event)
-
-    return db_event
+    return event
 
 
 @event_router.post('/{event_id}/enroll', status_code=201)
 def subscribe_event(event_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
-    db_event = db.query(Event).filter(Event.id == event_id).first()
-    if not db_event:
-        raise HTTPException(status_code=404,detail="Evento não encontrado")
-    is_subscriber = db.query(Enrollment).filter(Enrollment.user_id == current_user.id, Enrollment.event_id == event_id).first()
-    if is_subscriber:
-        raise HTTPException(status_code=400, detail="Você já está incrito nesse evento")
-    subscribers = db.query(Enrollment).filter(Enrollment.event_id == event_id).count()
-    if subscribers >= db_event.max_capacity:
-        raise HTTPException(status_code=400, detail="Vagas esgotadas")
-    new_subscriber = Enrollment(user_id=current_user.id, event_id=event_id)
-    db.add(new_subscriber)
-    db.commit()
+    service = EventService(db)
+    subscriber = service.susbcribe_event(event_id=event_id, current_user=current_user)
 
-    return{"message": "Inscrição confirmada com sucesso!"}
+    return subscriber
     
 
 @event_router.post('/{event_id}/checkin', status_code=200)
 def event_checkin(event_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
-    is_subscriber = db.query(Enrollment).filter(Enrollment.user_id == current_user.id, Enrollment.event_id == event_id).first()
-    if not is_subscriber:
-        raise HTTPException(status_code=403, detail="Usuário não inscrito nesse evento")
-    if is_subscriber.is_checked_in:
-        raise HTTPException(status_code=400, detail="Check-in já feito")
-    is_subscriber.is_checked_in = True
-    db.commit()
-    return {"message": "Check-in feito com sucesso"}
+    service = EventService(db)
+    checkin = service.event_checkin(event_id=event_id, current_user=current_user)
+    
+    return checkin
 
 
 @event_router.get('/{event_id}/participants', response_model=list[UserResponse])
 def list_event_participants(event_id: int, db: Session = Depends(get_db), current_user = Depends(require_admin)):
-    event = db.query(Event).filter(Event.id == event_id).first()
-    if not event:
-        raise HTTPException(status_code=404, detail="Evento não encontrado")
-    if current_user.role != UserRoles.ADMIN and event.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Você não tem autorização para ver os eventos desse participante")
-    participants = db.query(User).join(Enrollment, User.id == Enrollment.user_id).filter(Enrollment.event_id == event_id).all()
+    service = EventService(db)
+    participants = service.list_event_participants(event_id=event_id, current_user=current_user)
 
     return participants
     
@@ -119,18 +75,8 @@ async def create_lecture(event_id: int, lecture: LectureCreate, db: Session = De
 
 @event_router.post('/{event_id}/reviews', response_model=ReviewResponse)
 def create_review(event_id: int, review: ReviewCreate, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
-    is_subscriber = db.query(Enrollment).filter(Enrollment.user_id == current_user.id, Enrollment.event_id == event_id).first()
-    if not is_subscriber:
-        raise HTTPException(status_code=403, detail="Usuário não inscrito nesse evento")
-    if not is_subscriber.is_checked_in:
-        raise HTTPException(status_code=400, detail="Você não pode comentar antes do evento")
-    review_exist = db.query(Review).filter(Review.user_id == current_user.id, Review.event_id == event_id).first()
-    if review_exist:
-        raise HTTPException(status_code=400, detail="Você já avaliou esse evento")
-    review_create = Review(**review.model_dump(), user_id = is_subscriber.user_id, event_id=is_subscriber.event_id)
-    db.add(review_create)
-    db.commit()
-    db.refresh(review_create)
+    service = EventService(db)
+    review_create = service.create_review(event_id=event_id, current_user=current_user, review_data=review)
 
     return review_create
     
