@@ -25,9 +25,8 @@ def event_create(event: EventCreate, db: Session = Depends(get_db), current_user
 @event_router.get("/", response_model=list[EventResponse])
 def list_events(db: Session = Depends(get_db), current_user = Depends(get_current_user), skip: int = 0, limit: int = 10, location: str | None = None, keyword: str | None = None):
     service = EventService(db)
-    event_list = service.list_events(skip=skip, limit=limit, location=location, keyword=keyword)
-
-    return event_list
+    
+    return service.list_events(skip=skip, limit=limit, location=location, keyword=keyword)
     
 
 @event_router.delete('/{event_id}', status_code=204)
