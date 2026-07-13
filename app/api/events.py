@@ -52,29 +52,27 @@ def subscribe_event(event_id: int, db: Session = Depends(get_db), current_user =
 
 @event_router.post('/{event_id}/checkin', status_code=200)
 def event_checkin(event_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
-    service = EventService(db)
-    checkin = service.event_checkin(event_id=event_id, current_user=current_user)
-    
-    return checkin
+    service = SubscriberService(db)
+
+    return service.event_checkin(event_id=event_id, current_user=current_user)    
 
 
 @event_router.get('/{event_id}/participants', response_model=list[UserResponse])
 def list_event_participants(event_id: int, db: Session = Depends(get_db), current_user = Depends(require_admin)):
-    service = EventService(db)
-    participants = service.list_event_participants(event_id=event_id, current_user=current_user)
-
-    return participants
+    service = SubscriberService(db)
     
+    return service.list_event_participants(event_id=event_id, current_user=current_user)
+
 
 @event_router.post('/{event_id}/lectures', status_code=201)
 async def create_lecture(event_id: int, lecture: LectureCreate, db: Session = Depends(get_db), current_user = Depends(require_admin)):
     service = LectureService(db)
-    new_lecture = await service.create_lecture(event_id=event_id, lecture_data=lecture, current_user=current_user)
-    return new_lecture
-
+    return await service.create_lecture(event_id=event_id, lecture_data=lecture, current_user=current_user)
+    
 
 @event_router.post('/{event_id}/reviews', response_model=ReviewResponse)
 def create_review(event_id: int, review: ReviewCreate, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     service = ReviewService(db)
+    
     return service.create_review(event_id, review, current_user)
     

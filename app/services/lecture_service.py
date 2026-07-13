@@ -13,7 +13,7 @@ class LectureService:
     def __init__(self, db: Session):
         self.repo = LectureRepository(db)
     async def create_lecture(self, event_id: int, lecture_data: LectureCreate, current_user):
-        event = self.repo.get_event_by_id(event_id)
+        event = self.repo.get_by_id(event_id)
         if not event:
             raise HTTPException(status_code=404, detail="Evento não encontrado")
         if current_user.role != UserRoles.ADMIN and event.owner_id != current_user.id:

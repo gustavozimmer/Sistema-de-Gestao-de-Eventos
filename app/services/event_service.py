@@ -44,23 +44,3 @@ class EventService:
 
         return event
     
-    def event_checkin(self, event_id, current_user):
-        subscriber = self.repo.get_subscriber(event_id=event_id, current_user=current_user)
-        if not subscriber:
-            raise HTTPException(status_code=403, detail="Usuário não inscrito nesse evento")
-        if subscriber.is_checked_in:
-            raise HTTPException(status_code=400, detail="Check-in já feito")
-        subscriber.is_checked_in = True
-       
-        self.repo.update(subscriber)
-
-        return {"message": "Check-in feito com sucesso"}
-
-    def list_event_participants(self, event_id: int, current_user):
-        event = self.repo.get_event_by_id(event_id=event_id)
-        if not event:
-            raise HTTPException(status_code=404, detail="Evento não encontrado")
-        if current_user.role != UserRoles.ADMIN and event.owner_id != current_user.id:
-            raise HTTPException(status_code=403, detail="Você não tem autorização para ver os eventos desse participante")
-        
-        return self.repo.get_participants(event_id=event_id)
