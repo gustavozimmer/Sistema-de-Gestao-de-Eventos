@@ -19,6 +19,10 @@ class BaseRepository(Generic[ModelType]):
         self.db.commit()
         self.db.refresh(obj)
         return obj
+    
+    def update(self, obj: ModelType) -> ModelType:
+        self.db.commit()
+        self.db.refresh(obj)
 
     def delete(self, obj: ModelType) -> None:
         self.db.delete(obj)

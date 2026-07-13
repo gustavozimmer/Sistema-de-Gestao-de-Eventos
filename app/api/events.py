@@ -8,6 +8,8 @@ from app.schemas.review import ReviewCreate, ReviewResponse
 from app.api.auth import require_admin, get_current_user
 from app.services.lecture_service import LectureService
 from app.services.event_service import EventService
+from app.services.review_service import ReviewService
+from app.services.subscriber_service import SubscriberService
 
 event_router = APIRouter(prefix="/events", tags=["events"])
 
@@ -44,10 +46,9 @@ def edit_event(event_data: EventUpdate, event_id: int, db: Session = Depends(get
 
 @event_router.post('/{event_id}/enroll', status_code=201)
 def subscribe_event(event_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
-    service = EventService(db)
-    subscriber = service.susbcribe_event(event_id=event_id, current_user=current_user)
-
-    return subscriber
+    service = SubscriberService(db)
+    
+    return service.susbcribe_event(event_id=event_id, current_user=current_user)
     
 
 @event_router.post('/{event_id}/checkin', status_code=200)
@@ -75,8 +76,6 @@ async def create_lecture(event_id: int, lecture: LectureCreate, db: Session = De
 
 @event_router.post('/{event_id}/reviews', response_model=ReviewResponse)
 def create_review(event_id: int, review: ReviewCreate, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
-    service = EventService(db)
-    review_create = service.create_review(event_id=event_id, current_user=current_user, review_data=review)
-
-    return review_create
+    service = ReviewService(db)
+    return service.create_review(event_id, review, current_user)
     
