@@ -4,6 +4,7 @@ from datetime import timedelta, timezone
 import json
 
 from app.repositories.lecture_repository import LectureRepository
+from app.repositories.event_repository import EventRepository
 from app.models.lecture import Lecture
 from app.models.user import UserRoles
 from app.schemas.lecture import LectureCreate
@@ -12,8 +13,10 @@ from app.services.websocket import manager
 class LectureService:
     def __init__(self, db: Session):
         self.repo = LectureRepository(db)
+        self.repo_event = EventRepository(db)
     async def create_lecture(self, event_id: int, lecture_data: LectureCreate, current_user):
-        event = self.repo.get_by_id(event_id)
+        event = self.repo_event.get_by_id(event_id)
+        print(event)
         if not event:
             raise HTTPException(status_code=404, detail="Evento não encontrado")
         if current_user.role != UserRoles.ADMIN and event.owner_id != current_user.id:
